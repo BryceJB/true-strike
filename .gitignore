@@ -1,0 +1,30 @@
+# Unity
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/[Ll]ogs/
+unity/[Uu]ser[Ss]ettings/
+unity/[Mm]emoryCaptures/
+unity/*.csproj
+unity/*.sln
+unity/*.slnx
+unity/*.user
+unity/.vs/
+unity/.idea/
+unity/*.pidb
+unity/*.booproj
+unity/sysinfo.txt
+unity/crashlytics-build.properties
+
+# .NET test tooling
+tools/**/bin/
+tools/**/obj/
+tests/**/bin/
+tests/**/obj/
+TestResults/
+
+# OS
+.DS_Store
+Thumbs.db
