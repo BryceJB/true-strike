@@ -27,14 +27,17 @@ namespace TrueStrike.Game
             /// clip is stretched so this moment falls on the move's first active frame.
             /// </summary>
             public float ImpactTime;
+
+            /// <summary>The clip's length when the set was built, to spot a file that was swapped since.</summary>
+            [HideInInspector] public float ClipLength;
         }
 
         [Tooltip("A humanoid character model (Mixamo FBX with Animation Type set to Humanoid).")]
         public GameObject Character;
 
-        [Tooltip("Blade grip, relative to the right hand bone.")]
-        public Vector3 GripPosition = new Vector3(0f, 0.04f, 0.02f);
-        public Vector3 GripRotation = new Vector3(0f, 0f, 90f);
+        [Tooltip("Extra offset for the blade grip. The grip is worked out from the hand bones, so these start at zero.")]
+        public Vector3 GripPosition;
+        public Vector3 GripRotation;
 
         [Tooltip("Uniform scale for the character. Mixamo characters are already in metres.")]
         public float CharacterScale = 1f;

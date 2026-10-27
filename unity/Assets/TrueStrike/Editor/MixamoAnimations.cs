@@ -59,10 +59,15 @@ namespace TrueStrike.EditorTools
             var takes = importer.defaultClipAnimations;
             if (takes == null || takes.Length == 0) return;
 
-            // Keep a trim made in the Inspector (for example one hit cut out of a combo).
+            // Keep a trim made in the Inspector (for example one hit cut out of a combo), but
+            // only while the file is the same one: a replaced file starts untrimmed.
             var take = takes[0];
             var existing = importer.clipAnimations;
-            if (existing != null && existing.Length > 0)
+            string fingerprint = FileFingerprint(assetPath);
+            bool sameFile = importer.userData == fingerprint;
+            importer.userData = fingerprint;
+            if (sameFile && existing != null && existing.Length > 0
+                && existing[0].firstFrame >= take.firstFrame && existing[0].lastFrame <= take.lastFrame)
             {
                 take.firstFrame = existing[0].firstFrame;
                 take.lastFrame = existing[0].lastFrame;
@@ -73,6 +78,13 @@ namespace TrueStrike.EditorTools
             string mirrored = MirroredRole(role);
             if (mirrored != null) clips.Add(Setup(take, mirrored + " (mirrored)", true));
             importer.clipAnimations = clips.ToArray();
+        }
+
+        static string FileFingerprint(string path)
+        {
+            using (var md5 = System.Security.Cryptography.MD5.Create())
+            using (var stream = File.OpenRead(path))
+                return "mixamo:" + System.BitConverter.ToString(md5.ComputeHash(stream)).Replace("-", "");
         }
 
         static ModelImporterClipAnimation Setup(ModelImporterClipAnimation take, string name, bool mirror)
@@ -160,11 +172,14 @@ namespace TrueStrike.EditorTools
                 AssetDatabase.CreateAsset(set, path);
             }
 
-            // Keep impact times that were tuned by hand for clips that haven't changed.
+            // Keep impact times that were tuned by hand for clips that haven't changed. A replaced
+            // file can keep the same clip object, so the clip's length has to match too.
             var oldImpacts = new Dictionary<AnimationClip, float>();
             foreach (var old in set.Clips)
             {
-                if (old != null && old.Animation != null) oldImpacts[old.Animation] = old.ImpactTime;
+                if (old == null || old.Animation == null) continue;
+                bool unchanged = Mathf.Abs(old.ClipLength - old.Animation.length) < 0.001f;
+                if (unchanged && old.ImpactTime > 0f && old.ImpactTime < old.Animation.length) oldImpacts[old.Animation] = old.ImpactTime;
             }
 
             set.Character = character;
@@ -173,7 +188,7 @@ namespace TrueStrike.EditorTools
             {
                 float impact;
                 if (!oldImpacts.TryGetValue(pair.Value, out impact)) impact = IsAttack(pair.Key) ? FindImpact(character, pair.Value) : 0f;
-                set.Clips.Add(new FighterAnimSet.Clip { Role = pair.Key, Animation = pair.Value, ImpactTime = impact });
+                set.Clips.Add(new FighterAnimSet.Clip { Role = pair.Key, Animation = pair.Value, ImpactTime = impact, ClipLength = pair.Value.length });
             }
             EditorUtility.SetDirty(set);
         }
