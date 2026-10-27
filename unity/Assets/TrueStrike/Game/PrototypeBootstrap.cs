@@ -123,6 +123,8 @@ namespace TrueStrike.Game
             view.Runner = runner;
             view.BodyColor = body;
             view.BladeColor = blade;
+            // Filled in by True Strike > Build Animation Sets. Without one the fighter is a capsule.
+            view.Anims = Resources.Load<FighterAnimSet>(FighterAnimSet.ResourceFolder + "/" + runner.State.Fighters[index].Form);
             view.transform.position = MatchRunner.ToWorld(runner.State.Fighters[index].Pos);
             return view;
         }

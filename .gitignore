@@ -28,3 +28,8 @@ TestResults/
 # OS
 .DS_Store
 Thumbs.db
+
+# Mixamo downloads stay on each machine (Mixamo's terms don't allow sharing the raw files),
+# and so do the animation sets built from them.
+unity/Assets/TrueStrike/Animations/
+unity/Assets/TrueStrike/Animations.meta
