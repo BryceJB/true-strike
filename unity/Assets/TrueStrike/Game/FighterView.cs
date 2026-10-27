@@ -4,8 +4,9 @@ using UnityEngine;
 namespace TrueStrike.Game
 {
     /// <summary>
-    /// Draws one fighter as a placeholder mannequin with a glowing blade. It only reads the
-    /// simulation and never changes it. Real animations will replace the blade poses later.
+    /// Draws one fighter with a glowing blade. It only reads the simulation and never changes it.
+    /// With an animation set it shows the animated character; without one, a capsule mannequin
+    /// whose sword hand is posed in code.
     /// </summary>
     public sealed class FighterView : MonoBehaviour
     {
@@ -35,11 +36,15 @@ namespace TrueStrike.Game
         public MatchRunner Runner;
         public Color BodyColor = Color.gray;
         public Color BladeColor = Color.cyan;
+        public FighterAnimSet Anims;
 
         Transform _body;
         Transform _hand;
         Renderer _bodyRenderer;
         Material _bodyMaterial;
+        FighterAnimator _animator;
+        Renderer[] _characterRenderers;
+        MaterialPropertyBlock _tint;
         Pose _shownGuard;
         float _flash;
         Color _flashColor;
@@ -48,7 +53,7 @@ namespace TrueStrike.Game
 
         void Start()
         {
-            Build();
+            if (!BuildCharacter()) BuildMannequin();
             Runner.EventRaised += OnMatchEvent;
             var f = Runner.State.Fighters[Index];
             _shownGuard = GuardPose(f.Guard, f.Stance);
@@ -57,9 +62,49 @@ namespace TrueStrike.Game
         void OnDestroy()
         {
             if (Runner != null) Runner.EventRaised -= OnMatchEvent;
+            if (_animator != null) _animator.Destroy();
         }
 
-        void Build()
+        bool BuildCharacter()
+        {
+            if (Anims == null || Anims.Character == null) return false;
+
+            var character = Instantiate(Anims.Character, transform, false);
+            character.name = "Character";
+            character.transform.localScale = Vector3.one * Anims.CharacterScale;
+            var animator = character.GetComponent<Animator>() ?? character.AddComponent<Animator>();
+            if (animator.avatar == null || !animator.avatar.isHuman)
+            {
+                Debug.LogWarning("True Strike: " + Anims.name + "'s character isn't set up as Humanoid. Using the capsule instead.");
+                Destroy(character);
+                return false;
+            }
+
+            _animator = new FighterAnimator(Anims, animator);
+            _characterRenderers = character.GetComponentsInChildren<Renderer>();
+            _tint = new MaterialPropertyBlock();
+
+            // Seat the hilt in the palm with the blade coming out past the thumb, whatever the rig's bone axes.
+            var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            var middle = animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+            var thumb = animator.GetBoneTransform(HumanBodyBones.RightThumbProximal);
+            _hand = new GameObject("Hand").transform;
+            _hand.SetParent(hand, false);
+            Vector3 fingers = middle != null ? hand.InverseTransformPoint(middle.position) : Vector3.up * 0.08f;
+            Vector3 thumbSide = thumb != null ? hand.InverseTransformPoint(thumb.position) : Vector3.forward;
+            Vector3 blade = Vector3.ProjectOnPlane(thumbSide, fingers).normalized;
+            if (blade.sqrMagnitude < 0.5f) blade = Vector3.forward;
+            // Slide the hilt back so the fist sits mid-grip, leaving room for a second hand.
+            Vector3 pommelRoom = hand.InverseTransformVector(hand.TransformDirection(blade) * 0.1f);
+            _hand.localPosition = fingers * 0.55f - pommelRoom + Anims.GripPosition;
+            _hand.localRotation = Quaternion.Euler(Anims.GripRotation) * Quaternion.FromToRotation(Vector3.up, blade);
+            // The hilt and blade are built in world units; undo the rig's scale.
+            _hand.localScale = new Vector3(1f / hand.lossyScale.x, 1f / hand.lossyScale.y, 1f / hand.lossyScale.z);
+            BuildBlade();
+            return true;
+        }
+
+        void BuildMannequin()
         {
             _body = Primitive(PrimitiveType.Capsule, transform, new Vector3(0f, 0.9f, 0f), new Vector3(0.55f, 0.9f, 0.4f)).transform;
             _bodyRenderer = _body.GetComponent<Renderer>();
@@ -75,7 +120,11 @@ namespace TrueStrike.Game
 
             _hand = new GameObject("Hand").transform;
             _hand.SetParent(transform, false);
+            BuildBlade();
+        }
 
+        void BuildBlade()
+        {
             var hilt = Primitive(PrimitiveType.Cylinder, _hand, new Vector3(0f, 0.12f, 0f), new Vector3(0.05f, 0.14f, 0.05f));
             hilt.GetComponent<Renderer>().sharedMaterial = Materials.Lit(new Color(0.25f, 0.25f, 0.28f));
 
@@ -144,13 +193,31 @@ namespace TrueStrike.Game
             var cur = Runner.State.Fighters[Index];
             float blend = Runner.Blend;
 
-            var pos = Vector3.Lerp(MatchRunner.ToWorld(prev.Pos), MatchRunner.ToWorld(cur.Pos), blend);
-            pos.y = Height(cur, blend);
-            transform.position = pos;
-
             var facing = Vector3.Slerp(MatchRunner.ToWorldDirection(prev.Facing), MatchRunner.ToWorldDirection(cur.Facing), blend);
             if (cur.Action == FighterAction.Attack) facing = MatchRunner.ToWorldDirection(cur.AttackFacing);
             if (facing.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
+
+            var pos = Vector3.Lerp(MatchRunner.ToWorld(prev.Pos), MatchRunner.ToWorld(cur.Pos), blend);
+            _flash = Mathf.MoveTowards(_flash, 0f, Time.deltaTime * 4f);
+
+            if (_animator != null)
+            {
+                bool clipShowsAction = _animator.Evaluate(prev, cur, blend, Time.deltaTime);
+                pos.y = clipShowsAction ? 0f : Height(cur, blend);
+                transform.position = pos;
+                foreach (var r in _characterRenderers)
+                {
+                    r.GetPropertyBlock(_tint);
+                    var tint = Color.Lerp(Color.white, _flashColor, _flash * 0.8f);
+                    _tint.SetColor("_Color", tint);
+                    _tint.SetColor("_BaseColor", tint);
+                    r.SetPropertyBlock(_tint);
+                }
+                return;
+            }
+
+            pos.y = Height(cur, blend);
+            transform.position = pos;
 
             _shownGuard = Pose.Lerp(_shownGuard, GuardPose(cur.Guard, cur.Stance), 1f - Mathf.Exp(-GuardPoseSpeed * Time.deltaTime));
             var pose = CurrentPose(cur, blend);
@@ -158,8 +225,6 @@ namespace TrueStrike.Game
             _hand.localRotation = Quaternion.FromToRotation(Vector3.up, pose.Blade);
 
             _body.localRotation = Quaternion.Euler(BodyLean(cur), 0f, 0f);
-
-            _flash = Mathf.MoveTowards(_flash, 0f, Time.deltaTime * 4f);
             _bodyMaterial.color = Color.Lerp(BodyColor, _flashColor, _flash * 0.8f);
         }
 

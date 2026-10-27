@@ -53,6 +53,11 @@ Press **F1** in game for the full control list and the debug tools.
 
 Every match is logged to a CSV file for playtest analysis; the help panel shows where.
 
+## Animations
+
+The fighters are capsules until you add Mixamo clips. [docs/animation-setup.md](docs/animation-setup.md)
+lists what to download and how to name it. Then use **True Strike > Build Animation Sets**.
+
 ## How the code is laid out
 
 | Folder | What's in it |
