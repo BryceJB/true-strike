@@ -94,7 +94,9 @@ namespace TrueStrike.Game
             Vector3 thumbSide = thumb != null ? hand.InverseTransformPoint(thumb.position) : Vector3.forward;
             Vector3 blade = Vector3.ProjectOnPlane(thumbSide, fingers).normalized;
             if (blade.sqrMagnitude < 0.5f) blade = Vector3.forward;
-            _hand.localPosition = fingers * 0.55f + Anims.GripPosition;
+            // Slide the hilt back so the fist sits mid-grip, leaving room for a second hand.
+            Vector3 pommelRoom = hand.InverseTransformVector(hand.TransformDirection(blade) * 0.1f);
+            _hand.localPosition = fingers * 0.55f - pommelRoom + Anims.GripPosition;
             _hand.localRotation = Quaternion.Euler(Anims.GripRotation) * Quaternion.FromToRotation(Vector3.up, blade);
             // The hilt and blade are built in world units; undo the rig's scale.
             _hand.localScale = new Vector3(1f / hand.lossyScale.x, 1f / hand.lossyScale.y, 1f / hand.lossyScale.z);
