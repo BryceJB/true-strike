@@ -59,10 +59,19 @@ namespace TrueStrike.EditorTools
             var takes = importer.defaultClipAnimations;
             if (takes == null || takes.Length == 0) return;
 
+            // Keep a trim made in the Inspector (for example one hit cut out of a combo).
+            var take = takes[0];
+            var existing = importer.clipAnimations;
+            if (existing != null && existing.Length > 0)
+            {
+                take.firstFrame = existing[0].firstFrame;
+                take.lastFrame = existing[0].lastFrame;
+            }
+
             string role = Path.GetFileNameWithoutExtension(assetPath);
-            var clips = new List<ModelImporterClipAnimation> { Setup(takes[0], role, false) };
+            var clips = new List<ModelImporterClipAnimation> { Setup(take, role, false) };
             string mirrored = MirroredRole(role);
-            if (mirrored != null) clips.Add(Setup(takes[0], mirrored + " (mirrored)", true));
+            if (mirrored != null) clips.Add(Setup(take, mirrored + " (mirrored)", true));
             importer.clipAnimations = clips.ToArray();
         }
 

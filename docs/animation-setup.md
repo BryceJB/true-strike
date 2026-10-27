@@ -102,6 +102,7 @@ Select `Heron` or `Tiger` in `Animations/Resources/TrueStrikeAnims/`. You can ch
 
 - **Impact Time** for each attack: the second in the clip where the blade lands. It is guessed
   from when the sword hand moves fastest. If a hit looks early or late, change it here. This works while the game runs.
+- **Trimming a clip** (for example one hit out of a combo): select its FBX in `Mixamo/`, open the Animation tab, change Start and End, click Apply, then run Build Animation Sets again. The trim is kept on later imports.
 - **Grip Position / Grip Rotation** if the blade sits wrong in the hand. These apply the next time you press Play.
 
 These files stay on your machine and are not committed, because Mixamo's terms don't allow
